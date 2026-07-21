@@ -1,5 +1,10 @@
 # Multi-Agent Medical Diagnosis MVP
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![Python](https://img.shields.io/badge/python-3.12-blue.svg)
+![FastAPI](https://img.shields.io/badge/backend-FastAPI-009688.svg)
+![React](https://img.shields.io/badge/frontend-React-61DAFB.svg)
+
 A scaled-down, runnable version of a multi-agent AI medical diagnosis decision-support system.
 Specialist agents (Cardiology, Radiology, Pathology, Neurology, General) analyze a patient case
 in parallel via LangGraph, a RAG layer retrieves supporting guideline evidence from a small local
