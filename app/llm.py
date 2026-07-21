@@ -1,0 +1,51 @@
+import json
+from typing import Type, TypeVar
+
+from openai import OpenAI
+from pydantic import BaseModel, ValidationError
+
+from app.config import settings
+
+T = TypeVar("T", bound=BaseModel)
+
+_client = OpenAI(api_key=settings.groq_api_key, base_url=settings.groq_base_url)
+
+
+def call_llm_structured(system_prompt: str, user_prompt: str, schema: Type[T], max_retries: int = 2) -> T:
+    """Calls the Groq chat completion API in JSON mode and validates the result
+    against `schema`, retrying with error feedback on parse/validation failure.
+
+    Groq's JSON mode guarantees syntactically valid JSON but not schema
+    conformance, so the target schema is also embedded in the prompt and
+    pydantic validation errors are fed back to the model on retry.
+    """
+    schema_hint = (
+        f"Respond with ONLY a JSON object matching this schema (no prose, no markdown fences): "
+        f"{json.dumps(schema.model_json_schema())}"
+    )
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": f"{user_prompt}\n\n{schema_hint}"},
+    ]
+
+    last_error: Exception = ValueError("no attempts made")
+    for _ in range(max_retries + 1):
+        response = _client.chat.completions.create(
+            model=settings.groq_model,
+            messages=messages,
+            response_format={"type": "json_object"},
+        )
+        raw = response.choices[0].message.content
+        try:
+            return schema.model_validate_json(raw)
+        except (ValidationError, json.JSONDecodeError) as exc:
+            last_error = exc
+            messages.append({"role": "assistant", "content": raw})
+            messages.append(
+                {
+                    "role": "user",
+                    "content": f"Your previous output was invalid: {exc}. Return ONLY valid JSON matching the schema.",
+                }
+            )
+
+    raise last_error

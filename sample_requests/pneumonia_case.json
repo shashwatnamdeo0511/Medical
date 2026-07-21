@@ -1,0 +1,16 @@
+{
+  "age": 45,
+  "sex": "female",
+  "symptoms": ["fever", "cough", "shortness of breath"],
+  "vitals": {
+    "heart_rate": 98,
+    "spo2": 91,
+    "temperature_c": 38.9
+  },
+  "labs": {
+    "wbc_count": 15200
+  },
+  "ecg_summary": null,
+  "imaging_findings_text": "Right lower lobe consolidation with air bronchograms",
+  "history": null
+}

@@ -1,0 +1,14 @@
+:root {
+  color-scheme: light;
+  font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: #08060d;
+}
+
+#root {
+  min-height: 100vh;
+}
