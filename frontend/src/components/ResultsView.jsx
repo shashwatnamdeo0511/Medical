@@ -1,10 +1,31 @@
 import { useState } from "react";
+import { CheckIcon, WarningIcon } from "./icons";
 
-function ConfidenceBar({ value }) {
+function confidenceBand(value) {
+  if (value >= 85) return "good";
+  if (value >= 70) return "warning";
+  return "critical";
+}
+
+function Meter({ value }) {
+  const band = confidenceBand(value);
   return (
-    <div className="confidence-bar">
-      <div className="confidence-fill" style={{ width: `${value}%` }} />
-      <span>{value.toFixed(0)}%</span>
+    <div className={`meter ${band}`}>
+      <div className="meter-track">
+        <div className="meter-fill" style={{ width: `${value}%` }} />
+      </div>
+      <span className="meter-value">{value.toFixed(0)}%</span>
+    </div>
+  );
+}
+
+function StatusBanner({ kind, children }) {
+  const icon =
+    kind === "good" ? <CheckIcon /> : kind === "info" ? <span className="pulse-dot" /> : <WarningIcon />;
+  return (
+    <div className={`status-banner ${kind}`}>
+      {icon}
+      <span>{children}</span>
     </div>
   );
 }
@@ -46,8 +67,8 @@ function DiagnosisCard({ diagnosis, onEdit }) {
   return (
     <div className="diagnosis-card">
       <div className="finding-header">
-        <strong>{diagnosis.condition}</strong>
-        <ConfidenceBar value={diagnosis.confidence} />
+        <span className="diagnosis-condition">{diagnosis.condition}</span>
+        <Meter value={diagnosis.confidence} />
       </div>
       <p>{diagnosis.reasoning}</p>
       <p className="muted">Contributing specialists: {diagnosis.contributing_specialists.join(", ")}</p>
@@ -70,19 +91,17 @@ export default function ResultsView({ result, onDecision, decisionSubmitting, st
     <div className="results">
       <div className="results-header">
         <h2>Case {result.case_id.slice(0, 8)}</h2>
-        {streaming && !safety && <div className="safety-banner streaming">Analyzing...</div>}
+        {streaming && !safety && <StatusBanner kind="info">Analyzing...</StatusBanner>}
         {safety &&
           (safety.flagged ? (
-            <div className="safety-banner flagged">
+            <StatusBanner kind="critical">
               Flagged: {safety.reason}
               {safety.recommend_additional_tests && " — recommend additional tests"}
-            </div>
+            </StatusBanner>
           ) : (
-            <div className="safety-banner ok">Not flagged</div>
+            <StatusBanner kind="good">Not flagged</StatusBanner>
           ))}
-        {interactionCheck?.flagged && (
-          <div className="safety-banner interaction-flagged">Drug interaction warning</div>
-        )}
+        {interactionCheck?.flagged && <StatusBanner kind="warning">Drug interaction warning</StatusBanner>}
       </div>
 
       <section>
@@ -91,8 +110,8 @@ export default function ResultsView({ result, onDecision, decisionSubmitting, st
           {result.specialist_findings.map((f, i) => (
             <div key={i} className="finding-card">
               <div className="finding-header">
-                <strong>{f.specialist}</strong>
-                <ConfidenceBar value={f.confidence} />
+                <span className="specialist-name">{f.specialist}</span>
+                <Meter value={f.confidence} />
               </div>
               <p className="finding-name">{f.finding}</p>
               <p className="finding-reasoning">{f.reasoning}</p>
