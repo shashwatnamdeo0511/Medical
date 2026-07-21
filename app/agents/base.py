@@ -12,6 +12,7 @@ def run_specialist(
     system_prompt: str,
     build_query_fn: Callable[[dict], str],
     state: GraphState,
+    image_data_url: str | None = None,
 ) -> dict:
     case = state["normalized_case"]
     query = build_query_fn(case)
@@ -22,7 +23,7 @@ def run_specialist(
         f"Relevant guideline excerpts:\n" + "\n".join(f"- {e}" for e in evidence)
     )
 
-    finding = call_llm_structured(system_prompt, user_prompt, SpecialistFinding)
+    finding = call_llm_structured(system_prompt, user_prompt, SpecialistFinding, image_data_url=image_data_url)
     finding.specialist = name
     finding.supporting_evidence = evidence
     return {"specialist_findings": [finding.model_dump()]}

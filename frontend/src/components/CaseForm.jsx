@@ -17,6 +17,8 @@ const emptyForm = {
   ecg_summary: "",
   imaging_findings_text: "",
   history: "",
+  medications: "",
+  allergies: "",
 };
 
 function toFormState(patientCase) {
@@ -36,18 +38,23 @@ function toFormState(patientCase) {
     ecg_summary: patientCase.ecg_summary ?? "",
     imaging_findings_text: patientCase.imaging_findings_text ?? "",
     history: patientCase.history ?? "",
+    medications: (patientCase.medications || []).map((m) => m.name).join(", "),
+    allergies: (patientCase.allergies || []).map((a) => a.substance).join(", "),
   };
 }
 
-function toPatientCase(form) {
+function toPatientCase(form, imagingImageBase64) {
   const num = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
+  const csvList = (v) =>
+    v
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
   return {
     age: num(form.age) ?? 0,
     sex: form.sex,
-    symptoms: form.symptoms
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
+    symptoms: csvList(form.symptoms),
     vitals: {
       heart_rate: num(form.heart_rate),
       bp_systolic: num(form.bp_systolic),
@@ -63,22 +70,49 @@ function toPatientCase(form) {
     },
     ecg_summary: form.ecg_summary || null,
     imaging_findings_text: form.imaging_findings_text || null,
+    imaging_image_base64: imagingImageBase64 || null,
     history: form.history || null,
+    medications: csvList(form.medications).map((name) => ({ name })),
+    allergies: csvList(form.allergies).map((substance) => ({ substance })),
   };
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 }
 
 export default function CaseForm({ onSubmit, submitting }) {
   const [form, setForm] = useState(emptyForm);
+  const [imageDataUrl, setImageDataUrl] = useState(null);
+  const [imageName, setImageName] = useState("");
 
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
 
   const loadSample = (name) => {
     setForm(toFormState(sampleCases[name]));
+    setImageDataUrl(null);
+    setImageName("");
+  };
+
+  const handleImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setImageDataUrl(null);
+      setImageName("");
+      return;
+    }
+    setImageDataUrl(await readFileAsDataUrl(file));
+    setImageName(file.name);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSubmit(toPatientCase(form));
+    onSubmit(toPatientCase(form, imageDataUrl));
   };
 
   return (
@@ -163,12 +197,29 @@ export default function CaseForm({ onSubmit, submitting }) {
           <input type="text" value={form.ecg_summary} onChange={set("ecg_summary")} />
         </label>
         <label className="wide">
-          Imaging findings
+          Imaging findings (text description)
           <input type="text" value={form.imaging_findings_text} onChange={set("imaging_findings_text")} />
+        </label>
+        <label className="wide">
+          Imaging image (optional — X-ray, CT slice, etc.)
+          <input type="file" accept="image/*" onChange={handleImageChange} />
+          {imageName && <span className="file-hint">Attached: {imageName}</span>}
         </label>
         <label className="wide">
           History
           <textarea value={form.history} onChange={set("history")} rows={2} />
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Medications &amp; allergies</legend>
+        <label className="wide">
+          Current medications (comma separated)
+          <input type="text" value={form.medications} onChange={set("medications")} placeholder="aspirin, warfarin" />
+        </label>
+        <label className="wide">
+          Allergies (comma separated)
+          <input type="text" value={form.allergies} onChange={set("allergies")} placeholder="penicillin" />
         </label>
       </fieldset>
 

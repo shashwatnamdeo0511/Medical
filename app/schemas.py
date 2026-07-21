@@ -54,6 +54,7 @@ class PatientCase(BaseModel):
     labs: LabValues = Field(default_factory=LabValues)
     ecg_summary: Optional[str] = None
     imaging_findings_text: Optional[str] = None
+    imaging_image_base64: Optional[str] = None
     imaging_observations: List[ImagingObservation] = Field(default_factory=list)
     history: Optional[str] = None
     medications: List[Medication] = Field(default_factory=list)
@@ -107,6 +108,11 @@ class SafetyResult(BaseModel):
     evidence_coverage_ratio: float = 0.0
 
 
+class InteractionCheckResult(BaseModel):
+    flagged: bool
+    warnings: List[str] = Field(default_factory=list)
+
+
 class CaseResult(BaseModel):
     case_id: str
     patient_case: PatientCase
@@ -114,12 +120,24 @@ class CaseResult(BaseModel):
     diagnosis: Diagnosis
     treatment: Treatment
     safety: SafetyResult
+    interaction_check: InteractionCheckResult = Field(
+        default_factory=lambda: InteractionCheckResult(flagged=False)
+    )
     knowledge_evidence: Dict[str, List[str]] = Field(default_factory=dict)
     collaboration_summary: Optional[str] = None
     doctor_decision: Optional[str] = None
     doctor_notes: Optional[str] = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class CaseSummary(BaseModel):
+    case_id: str
+    condition: str
+    confidence: float
+    flagged: bool
+    doctor_decision: Optional[str] = None
+    created_at: datetime
 
 
 class DoctorDecisionRequest(BaseModel):

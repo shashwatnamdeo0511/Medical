@@ -9,4 +9,5 @@ class GraphState(TypedDict, total=False):
     specialist_findings: Annotated[List[dict], operator.add]
     diagnosis: dict
     treatment: dict
+    interaction_check: dict
     safety: dict

@@ -5,12 +5,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     groq_api_key: str
     groq_model: str = "llama-3.3-70b-versatile"
+    groq_vision_model: str = "meta-llama/llama-4-scout-17b-16e-instruct"
     groq_base_url: str = "https://api.groq.com/openai/v1"
 
     confidence_threshold: float = 70.0
 
     embedding_model: str = "all-MiniLM-L6-v2"
     kb_dir: str = "data/knowledge_base"
+    interactions_kb_dir: str = "data/interactions"
     rag_top_k: int = 3
     rag_top_k_by_specialty: dict[str, int] = Field(
         default_factory=lambda: {

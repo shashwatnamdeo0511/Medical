@@ -9,24 +9,79 @@ function ConfidenceBar({ value }) {
   );
 }
 
-export default function ResultsView({ result, onDecision, decisionSubmitting }) {
-  const [notes, setNotes] = useState("");
+function DiagnosisCard({ diagnosis, onEdit }) {
+  const [editing, setEditing] = useState(false);
+  const [condition, setCondition] = useState(diagnosis.condition);
+  const [reasoning, setReasoning] = useState(diagnosis.reasoning);
 
-  const decide = (decision) => {
-    onDecision(decision, notes);
+  if (editing) {
+    return (
+      <div className="diagnosis-card">
+        <label>
+          Condition
+          <input value={condition} onChange={(e) => setCondition(e.target.value)} />
+        </label>
+        <label>
+          Reasoning
+          <textarea value={reasoning} onChange={(e) => setReasoning(e.target.value)} rows={4} />
+        </label>
+        <div className="decision-buttons">
+          <button
+            className="primary"
+            onClick={() => {
+              onEdit({ ...diagnosis, condition, reasoning });
+              setEditing(false);
+            }}
+          >
+            Save edit
+          </button>
+          <button type="button" onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="diagnosis-card">
+      <div className="finding-header">
+        <strong>{diagnosis.condition}</strong>
+        <ConfidenceBar value={diagnosis.confidence} />
+      </div>
+      <p>{diagnosis.reasoning}</p>
+      <p className="muted">Contributing specialists: {diagnosis.contributing_specialists.join(", ")}</p>
+      <button type="button" onClick={() => setEditing(true)}>
+        Edit diagnosis
+      </button>
+    </div>
+  );
+}
+
+export default function ResultsView({ result, onDecision, decisionSubmitting, streaming }) {
+  const [notes, setNotes] = useState("");
+  const { diagnosis, treatment, safety, interaction_check: interactionCheck } = result;
+
+  const decide = (decision, editedDiagnosis) => {
+    onDecision(decision, notes, editedDiagnosis);
   };
 
   return (
     <div className="results">
       <div className="results-header">
         <h2>Case {result.case_id.slice(0, 8)}</h2>
-        {result.safety.flagged ? (
-          <div className="safety-banner flagged">
-            Flagged: {result.safety.reason}
-            {result.safety.recommend_additional_tests && " — recommend additional tests"}
-          </div>
-        ) : (
-          <div className="safety-banner ok">Not flagged</div>
+        {streaming && !safety && <div className="safety-banner streaming">Analyzing...</div>}
+        {safety &&
+          (safety.flagged ? (
+            <div className="safety-banner flagged">
+              Flagged: {safety.reason}
+              {safety.recommend_additional_tests && " — recommend additional tests"}
+            </div>
+          ) : (
+            <div className="safety-banner ok">Not flagged</div>
+          ))}
+        {interactionCheck?.flagged && (
+          <div className="safety-banner interaction-flagged">Drug interaction warning</div>
         )}
       </div>
 
@@ -50,66 +105,77 @@ export default function ResultsView({ result, onDecision, decisionSubmitting }) 
               )}
             </div>
           ))}
-        </div>
-      </section>
-
-      <section>
-        <h3>Diagnosis</h3>
-        <div className="diagnosis-card">
-          <div className="finding-header">
-            <strong>{result.diagnosis.condition}</strong>
-            <ConfidenceBar value={result.diagnosis.confidence} />
-          </div>
-          <p>{result.diagnosis.reasoning}</p>
-          <p className="muted">
-            Contributing specialists: {result.diagnosis.contributing_specialists.join(", ")}
-          </p>
-        </div>
-      </section>
-
-      <section>
-        <h3>Treatment</h3>
-        <div className="treatment-card">
-          <ol>
-            {result.treatment.steps.map((step, i) => (
-              <li key={i}>{step}</li>
-            ))}
-          </ol>
-          {result.treatment.referenced_guidelines.length > 0 && (
-            <p className="muted">Guidelines: {result.treatment.referenced_guidelines.join(", ")}</p>
+          {streaming && result.specialist_findings.length < 5 && (
+            <div className="finding-card placeholder">Waiting for remaining specialists...</div>
           )}
         </div>
       </section>
 
-      <section>
-        <h3>Doctor decision</h3>
-        {result.doctor_decision ? (
-          <p>
-            Decision: <strong>{result.doctor_decision}</strong>
-            {result.doctor_notes && ` — ${result.doctor_notes}`}
-          </p>
-        ) : (
-          <div className="decision-bar">
-            <textarea
-              placeholder="Notes (optional)"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={2}
-            />
-            <div className="decision-buttons">
-              <button disabled={decisionSubmitting} onClick={() => decide("approved")}>
-                Approve
-              </button>
-              <button disabled={decisionSubmitting} onClick={() => decide("edited")}>
-                Edited
-              </button>
-              <button disabled={decisionSubmitting} onClick={() => decide("rejected")}>
-                Reject
-              </button>
-            </div>
+      {diagnosis && (
+        <section>
+          <h3>Diagnosis</h3>
+          <DiagnosisCard diagnosis={diagnosis} onEdit={(edited) => decide("edited", edited)} />
+        </section>
+      )}
+
+      {treatment && (
+        <section>
+          <h3>Treatment</h3>
+          <div className="treatment-card">
+            <ol>
+              {treatment.steps.map((step, i) => (
+                <li key={i}>{step}</li>
+              ))}
+            </ol>
+            {treatment.referenced_guidelines.length > 0 && (
+              <p className="muted">Guidelines: {treatment.referenced_guidelines.join(", ")}</p>
+            )}
           </div>
-        )}
-      </section>
+        </section>
+      )}
+
+      {interactionCheck?.flagged && interactionCheck.warnings.length > 0 && (
+        <section>
+          <h3>Drug interaction warnings</h3>
+          <div className="treatment-card interaction-card">
+            <ul>
+              {interactionCheck.warnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {diagnosis && treatment && safety && (
+        <section>
+          <h3>Doctor decision</h3>
+          {result.doctor_decision ? (
+            <p>
+              Decision: <strong>{result.doctor_decision}</strong>
+              {result.doctor_notes && ` — ${result.doctor_notes}`}
+            </p>
+          ) : (
+            <div className="decision-bar">
+              <textarea
+                placeholder="Notes (optional)"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={2}
+              />
+              <div className="decision-buttons">
+                <button disabled={decisionSubmitting} onClick={() => decide("approved")}>
+                  Approve
+                </button>
+                <button disabled={decisionSubmitting} onClick={() => decide("rejected")}>
+                  Reject
+                </button>
+              </div>
+              <p className="muted">Use "Edit diagnosis" above to submit an edited decision.</p>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

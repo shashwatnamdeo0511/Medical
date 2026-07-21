@@ -3,6 +3,7 @@ from langgraph.graph import END, StateGraph
 from app.agents.cardiology import cardiology_node
 from app.agents.diagnosis import diagnosis_node
 from app.agents.general import general_node
+from app.agents.interaction_check import interaction_check_node
 from app.agents.neurology import neurology_node
 from app.agents.pathology import pathology_node
 from app.agents.radiology import radiology_node
@@ -24,6 +25,7 @@ def build_graph():
     g.add_node("general", general_node)
     g.add_node("diagnosis", diagnosis_node)
     g.add_node("treatment", treatment_node)
+    g.add_node("interaction_check", interaction_check_node)
     g.add_node("safety", safety_node)
 
     g.set_entry_point("preprocess")
@@ -32,7 +34,8 @@ def build_graph():
     for specialist in SPECIALISTS:
         g.add_edge(specialist, "diagnosis")
     g.add_edge("diagnosis", "treatment")
-    g.add_edge("treatment", "safety")
+    g.add_edge("treatment", "interaction_check")
+    g.add_edge("interaction_check", "safety")
     g.add_edge("safety", END)
 
     return g.compile()

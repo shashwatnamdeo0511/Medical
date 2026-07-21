@@ -39,14 +39,22 @@ header h1 {
     grid-template-columns: 1fr;
   }
 
-  .case-form {
+  .left-rail {
     position: static;
     order: 2;
   }
 
-  .layout > div {
+  .results-wrapper {
     order: 1;
   }
+}
+
+.left-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 16px;
 }
 
 .case-form {
@@ -57,8 +65,71 @@ header h1 {
   border: 1px solid #e5e4e7;
   border-radius: 12px;
   padding: 16px;
-  position: sticky;
-  top: 16px;
+}
+
+.file-hint {
+  font-size: 0.75rem;
+  color: #6b6375;
+}
+
+.case-history {
+  background: #fafafa;
+  border: 1px solid #e5e4e7;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.case-history h3 {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+}
+
+.case-history ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.history-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.history-item.active {
+  border-color: #1f6feb;
+  box-shadow: inset 0 0 0 1px #1f6feb;
+}
+
+.history-condition {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.history-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 0.72rem;
+  color: #6b6375;
+}
+
+.history-flag {
+  color: #b3261e;
+  font-weight: 600;
+}
+
+.history-decision {
+  text-transform: capitalize;
 }
 
 .sample-bar {
@@ -157,6 +228,30 @@ button:disabled {
   color: #b3261e;
 }
 
+.safety-banner.streaming {
+  background: #eef2ff;
+  color: #3730a3;
+}
+
+.safety-banner.interaction-flagged {
+  background: #fff4e5;
+  color: #9a5b00;
+}
+
+.interaction-card ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.finding-card.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b6375;
+  font-size: 0.85rem;
+  min-height: 100px;
+}
+
 .findings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -170,6 +265,19 @@ button:disabled {
   border-radius: 10px;
   padding: 12px 14px;
   background: #fff;
+}
+
+.diagnosis-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.diagnosis-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
 }
 
 .finding-header {
