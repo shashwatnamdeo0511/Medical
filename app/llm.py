@@ -8,7 +8,9 @@ from app.config import settings
 
 T = TypeVar("T", bound=BaseModel)
 
-_client = OpenAI(api_key=settings.groq_api_key, base_url=settings.groq_base_url)
+# Groq's free tier caps tokens per minute and the five specialists run in parallel, so
+# 429s are expected. The SDK waits (honoring Retry-After) and retries on 429/5xx.
+_client = OpenAI(api_key=settings.groq_api_key, base_url=settings.groq_base_url, max_retries=8)
 
 
 def call_llm_structured(
@@ -54,8 +56,13 @@ def call_llm_structured(
             model=model,
             messages=messages,
             response_format={"type": "json_object"},
+            # Groq's default budget is 1024 and includes reasoning tokens. JSON mode
+            # also requires reasoning to be kept out of the message content.
+            reasoning_effort="low",
+            max_completion_tokens=4096,
+            extra_body={"reasoning_format": "hidden"},
         )
-        raw = response.choices[0].message.content
+        raw = response.choices[0].message.content or ""
         try:
             return schema.model_validate_json(raw)
         except (ValidationError, json.JSONDecodeError) as exc:

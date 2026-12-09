@@ -6,16 +6,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
 from app.config import settings
+from app.follow_up import answer_follow_up
 from app.graph import compiled_graph
 from app.rag.retriever import get_retriever
-from app.schemas import CaseResult, CaseSummary, DoctorDecisionRequest, PatientCase
-from app.store import get_case, list_cases, save_case, update_decision
+from app.schemas import CaseResult, CaseSummary, DoctorDecisionRequest, FollowUpRequest, PatientCase
+from app.store import append_follow_up, get_case, list_cases, save_case, update_decision
 
 app = FastAPI(title="Multi-Agent Medical Diagnosis MVP")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=settings.cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -36,6 +37,7 @@ def _build_case_result(case_id: str, patient_case: PatientCase, final_state: dic
         treatment=final_state["treatment"],
         safety=final_state["safety"],
         interaction_check=final_state.get("interaction_check", {"flagged": False}),
+        disagreement=final_state.get("disagreement"),
     )
 
 
@@ -106,3 +108,15 @@ def submit_decision(case_id: str, decision: DoctorDecisionRequest) -> CaseResult
     if result is None:
         raise HTTPException(status_code=404, detail="Case not found")
     return result
+
+
+@app.post("/cases/{case_id}/ask", response_model=CaseResult)
+def ask_about_case(case_id: str, body: FollowUpRequest) -> CaseResult:
+    case = get_case(case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+    exchange = answer_follow_up(case, body.question)
+    updated = append_follow_up(case_id, exchange)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+    return updated

@@ -99,13 +99,36 @@ class Treatment(BaseModel):
     cautions: List[str] = Field(default_factory=list)
 
 
+class SuggestedTest(BaseModel):
+    name: str
+    kind: Literal["lab", "imaging", "bedside"]
+    reason: str
+
+
 class SafetyResult(BaseModel):
     flagged: bool
     reason: Optional[str] = None
     recommend_additional_tests: bool = False
+    suggested_tests: List[SuggestedTest] = Field(default_factory=list)
     checks: List[str] = Field(default_factory=list)
     blocked_recommendations: List[str] = Field(default_factory=list)
     evidence_coverage_ratio: float = 0.0
+
+
+class SpecialistDisagreement(BaseModel):
+    left_specialist: str
+    left_condition: str
+    left_confidence: float = 0
+    right_specialist: str
+    right_condition: str
+    right_confidence: float = 0
+    summary: str
+
+
+class FollowUpExchange(BaseModel):
+    question: str
+    answer: str
+    supporting_evidence: List[str] = Field(default_factory=list)
 
 
 class InteractionCheckResult(BaseModel):
@@ -123,6 +146,8 @@ class CaseResult(BaseModel):
     interaction_check: InteractionCheckResult = Field(
         default_factory=lambda: InteractionCheckResult(flagged=False)
     )
+    disagreement: Optional[SpecialistDisagreement] = None
+    follow_ups: List[FollowUpExchange] = Field(default_factory=list)
     knowledge_evidence: Dict[str, List[str]] = Field(default_factory=dict)
     collaboration_summary: Optional[str] = None
     doctor_decision: Optional[str] = None
@@ -144,3 +169,7 @@ class DoctorDecisionRequest(BaseModel):
     decision: Literal["approved", "edited", "rejected"]
     notes: Optional[str] = None
     edited_diagnosis: Optional[Diagnosis] = None
+
+
+class FollowUpRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=500)

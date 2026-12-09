@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import CaseForm from "./components/CaseForm";
 import ResultsView from "./components/ResultsView";
 import CaseHistory from "./components/CaseHistory";
-import { streamCase, submitDecision, getCase, listCases } from "./api";
+import { streamCase, submitDecision, getCase, listCases, askFollowUp } from "./api";
 import "./App.css";
 
 const emptyPartialResult = {
@@ -12,6 +12,8 @@ const emptyPartialResult = {
   treatment: null,
   safety: null,
   interaction_check: null,
+  disagreement: null,
+  follow_ups: [],
   doctor_decision: null,
   doctor_notes: null,
 };
@@ -20,6 +22,7 @@ export default function App() {
   const [result, setResult] = useState(null);
   const [streaming, setStreaming] = useState(false);
   const [decisionSubmitting, setDecisionSubmitting] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [error, setError] = useState(null);
   const [history, setHistory] = useState([]);
   const resultsRef = useRef(null);
@@ -60,6 +63,7 @@ export default function App() {
             treatment: output.treatment || prev.treatment,
             interaction_check: output.interaction_check || prev.interaction_check,
             safety: output.safety || prev.safety,
+            disagreement: output.disagreement || prev.disagreement,
           }));
         } else if (type === "done") {
           setResult(data);
@@ -87,6 +91,18 @@ export default function App() {
       setError(err.message);
     } finally {
       setDecisionSubmitting(false);
+    }
+  };
+
+  const handleAsk = async (question) => {
+    setAsking(true);
+    setError(null);
+    try {
+      setResult(await askFollowUp(result.case_id, question));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAsking(false);
     }
   };
 
@@ -120,6 +136,8 @@ export default function App() {
               result={result}
               onDecision={handleDecision}
               decisionSubmitting={decisionSubmitting}
+              onAsk={handleAsk}
+              asking={asking}
               streaming={streaming}
             />
           </div>

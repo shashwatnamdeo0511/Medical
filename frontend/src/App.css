@@ -558,4 +558,54 @@ section > h3 {
 .decision-buttons {
   display: flex;
   gap: 8px;
+  align-items: center;
+}
+
+.provisional-tag {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--warning);
+}
+
+.differential-list,
+.test-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.differential-list li,
+.test-list li {
+  line-height: 1.45;
+}
+
+.test-kind {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--ink-secondary);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.disagreement-card {
+  border-left: 3px solid var(--warning);
+}
+
+.follow-up-card {
+  margin-top: 10px;
+}
+
+.follow-up-card p {
+  margin: 0 0 8px;
+  line-height: 1.5;
 }

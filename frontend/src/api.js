@@ -27,6 +27,13 @@ export function listCases() {
   return request("/cases");
 }
 
+export function askFollowUp(caseId, question) {
+  return request(`/cases/${caseId}/ask`, {
+    method: "POST",
+    body: JSON.stringify({ question }),
+  });
+}
+
 export function submitDecision(caseId, decision, notes, editedDiagnosis) {
   return request(`/cases/${caseId}/decision`, {
     method: "POST",

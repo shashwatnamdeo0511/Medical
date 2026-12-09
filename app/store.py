@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Dict, List, Optional
 
-from app.schemas import CaseResult, DoctorDecisionRequest
+from app.schemas import CaseResult, DoctorDecisionRequest, FollowUpExchange
 
 _cases: Dict[str, CaseResult] = {}
 
@@ -25,4 +26,14 @@ def update_decision(case_id: str, decision: DoctorDecisionRequest) -> Optional[C
     case.doctor_notes = decision.notes
     if decision.edited_diagnosis is not None:
         case.diagnosis = decision.edited_diagnosis
+    case.updated_at = datetime.utcnow()
+    return case
+
+
+def append_follow_up(case_id: str, exchange: FollowUpExchange) -> Optional[CaseResult]:
+    case = _cases.get(case_id)
+    if case is None:
+        return None
+    case.follow_ups.append(exchange)
+    case.updated_at = datetime.utcnow()
     return case

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CheckIcon, WarningIcon } from "./icons";
+import { buildCaseNote, downloadCaseNote } from "../note";
 
 function confidenceBand(value) {
   if (value >= 85) return "good";
@@ -70,7 +71,19 @@ function DiagnosisCard({ diagnosis, onEdit }) {
         <span className="diagnosis-condition">{diagnosis.condition}</span>
         <Meter value={diagnosis.confidence} />
       </div>
+      {diagnosis.provisional && <p className="provisional-tag">Provisional — specialists disagreed</p>}
       <p>{diagnosis.reasoning}</p>
+      {diagnosis.alternatives?.length > 0 && (
+        <ul className="differential-list">
+          {diagnosis.alternatives.map((item, index) => (
+            <li key={index}>
+              <strong>{item.condition}</strong>
+              <span className="muted"> ({Number(item.confidence).toFixed(0)}%)</span>
+              <span> — {item.why_not_primary}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="muted">Contributing specialists: {diagnosis.contributing_specialists.join(", ")}</p>
       <button type="button" onClick={() => setEditing(true)}>
         Edit diagnosis
@@ -79,12 +92,33 @@ function DiagnosisCard({ diagnosis, onEdit }) {
   );
 }
 
-export default function ResultsView({ result, onDecision, decisionSubmitting, streaming }) {
+export default function ResultsView({ result, onDecision, decisionSubmitting, onAsk, asking, streaming }) {
   const [notes, setNotes] = useState("");
-  const { diagnosis, treatment, safety, interaction_check: interactionCheck } = result;
+  const [question, setQuestion] = useState("");
+  const [copyState, setCopyState] = useState("");
+  const { diagnosis, treatment, safety, interaction_check: interactionCheck, disagreement } = result;
+  const canExport = result.doctor_decision === "approved" || result.doctor_decision === "edited";
+  const canAsk = !streaming && result.case_id && result.case_id !== "pending" && diagnosis;
 
   const decide = (decision, editedDiagnosis) => {
     onDecision(decision, notes, editedDiagnosis);
+  };
+
+  const copyNote = async () => {
+    const text = buildCaseNote(result);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyState("Copied");
+      return;
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      const copied = document.execCommand("copy");
+      area.remove();
+      setCopyState(copied ? "Copied" : "Could not copy");
+    }
   };
 
   return (
@@ -103,6 +137,44 @@ export default function ResultsView({ result, onDecision, decisionSubmitting, st
           ))}
         {interactionCheck?.flagged && <StatusBanner kind="warning">Drug interaction warning</StatusBanner>}
       </div>
+
+      {safety?.recommend_additional_tests && safety.suggested_tests?.length > 0 && (
+        <section>
+          <h3>Tests to order</h3>
+          <div className="treatment-card">
+            <ul className="test-list">
+              {safety.suggested_tests.map((test) => (
+                <li key={test.name}>
+                  <span className="test-kind">{test.kind}</span>
+                  <strong>{test.name}</strong>
+                  <span className="muted"> — {test.reason}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {disagreement && (
+        <section>
+          <h3>Specialist disagreement</h3>
+          <div className="treatment-card disagreement-card">
+            <p>{disagreement.summary}</p>
+            <ul className="test-list">
+              <li>
+                <span className="test-kind">cardiology</span>
+                <strong>{disagreement.left_condition}</strong>
+                <span className="muted"> ({Number(disagreement.left_confidence).toFixed(0)}%)</span>
+              </li>
+              <li>
+                <span className="test-kind">general</span>
+                <strong>{disagreement.right_condition}</strong>
+                <span className="muted"> ({Number(disagreement.right_confidence).toFixed(0)}%)</span>
+              </li>
+            </ul>
+          </div>
+        </section>
+      )}
 
       <section>
         <h3>Specialist findings</h3>
@@ -170,10 +242,23 @@ export default function ResultsView({ result, onDecision, decisionSubmitting, st
         <section>
           <h3>Doctor decision</h3>
           {result.doctor_decision ? (
-            <p>
-              Decision: <strong>{result.doctor_decision}</strong>
-              {result.doctor_notes && ` — ${result.doctor_notes}`}
-            </p>
+            <div className="decision-bar">
+              <p>
+                Decision: <strong>{result.doctor_decision}</strong>
+                {result.doctor_notes && ` — ${result.doctor_notes}`}
+              </p>
+              {canExport && (
+                <div className="decision-buttons">
+                  <button type="button" onClick={copyNote}>
+                    Copy note
+                  </button>
+                  <button type="button" onClick={() => downloadCaseNote(result)}>
+                    Download note
+                  </button>
+                  {copyState && <span className="muted">{copyState}</span>}
+                </div>
+              )}
+            </div>
           ) : (
             <div className="decision-bar">
               <textarea
@@ -193,6 +278,49 @@ export default function ResultsView({ result, onDecision, decisionSubmitting, st
               <p className="muted">Use "Edit diagnosis" above to submit an edited decision.</p>
             </div>
           )}
+        </section>
+      )}
+
+      {canAsk && (
+        <section>
+          <h3>Follow-up question</h3>
+          <form
+            className="decision-bar"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const trimmed = question.trim();
+              if (!trimmed || asking) return;
+              onAsk(trimmed);
+              setQuestion("");
+            }}
+          >
+            <textarea
+              placeholder='Ask about this case, e.g. "why not PE?"'
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              rows={2}
+            />
+            <div className="decision-buttons">
+              <button className="primary" type="submit" disabled={asking || !question.trim()}>
+                {asking ? "Asking..." : "Ask"}
+              </button>
+            </div>
+          </form>
+          {(result.follow_ups || []).map((item, index) => (
+            <div key={index} className="treatment-card follow-up-card">
+              <p>
+                <strong>{item.question}</strong>
+              </p>
+              <p>{item.answer}</p>
+              {item.supporting_evidence?.length > 0 && (
+                <ul className="evidence-list">
+                  {item.supporting_evidence.map((evidence, evidenceIndex) => (
+                    <li key={evidenceIndex}>{evidence}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
         </section>
       )}
     </div>

@@ -1,11 +1,13 @@
 from app.config import settings
 from app.schemas import SafetyResult
 from app.state import GraphState
+from app.suggested_tests import suggest_tests
 
 
 def safety_node(state: GraphState) -> dict:
     diagnosis = state["diagnosis"]
-    missing = state["normalized_case"].get("missing_fields", [])
+    case = state["normalized_case"]
+    missing = case.get("missing_fields", [])
 
     flagged = False
     reason = None
@@ -20,5 +22,15 @@ def safety_node(state: GraphState) -> dict:
         recommend_more_tests = True
         reason = f"Insufficient input data (missing: {', '.join(missing)}); diagnosis may be unreliable."
 
-    result = SafetyResult(flagged=flagged, reason=reason, recommend_additional_tests=recommend_more_tests)
+    tests = (
+        suggest_tests(case, diagnosis, state.get("specialist_findings") or [])
+        if recommend_more_tests
+        else []
+    )
+    result = SafetyResult(
+        flagged=flagged,
+        reason=reason,
+        recommend_additional_tests=recommend_more_tests,
+        suggested_tests=tests,
+    )
     return {"safety": result.model_dump()}

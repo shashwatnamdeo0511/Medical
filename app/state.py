@@ -11,3 +11,4 @@ class GraphState(TypedDict, total=False):
     treatment: dict
     interaction_check: dict
     safety: dict
+    disagreement: dict
